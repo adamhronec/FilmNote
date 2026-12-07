@@ -21,12 +21,15 @@ The app will not include:
 These features are outside the scope of the project because the main goal is to keep the application focused on recording photography settings and reviewing them after the film is developed.
 
 ## Technologies
-- Swift – main programming language used to develop the iOS application.
-- SwiftUI – used to create the user interface and application screens.
-- SwiftData – used for local storage of film rolls, shots, camera settings, and notes.
-- AVFoundation – used to access the iPhone camera and later support the optional light meter.
-- Xcode – development environment used to build, run and test the application.
-- Git / GitHub – used for version control.
+- **TypeScript** – main programming language used to develop the application.
+- **React Native** – used to build the mobile user interface and application logic.
+- **Expo** – React Native framework used for development, device APIs and cross-platform testing.
+- **Expo Router** – used for navigation between application screens.
+- **expo-sqlite** – used for local persistence of film rolls, shots and camera settings.
+- **expo-camera** – used to access the device camera and capture reference photos.
+- **expo-file-system** – used to permanently store captured reference images.
+- **Node.js / Expo CLI** – used to run and manage the application during development.
+- **Git / GitHub** – used for version control.
 
 ## Initiative
 
@@ -77,5 +80,5 @@ Provide an optional exposure assistant using the iPhone camera.
 As a photographer, I want the app to estimate suitable exposure settings so that I can choose an appropriate aperture and shutter speed for my film.
 
 **Tasks:**
-- Access camera exposure data using AVFoundation
+- Evaluate available camera exposure data after the core MVP is completed
 - Read camera exposure data and calculate recommended settings

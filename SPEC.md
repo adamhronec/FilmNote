@@ -179,11 +179,11 @@ Notes are optional and should not be required before saving a shot.
 
 ## 7. Light Meter Extension
 
-A simple light meter is planned as an extension of the MVP.
+A simple light meter is planned as a future extension after the MVP.
 
-The light meter will use the iPhone camera and available exposure information to estimate appropriate exposure settings for the selected film ISO.
+The implementation will depend on the exposure information available through the selected React Native camera solution. If the required low-level camera data is not available through Expo Camera, an alternative native camera integration may be evaluated.
 
-The user should be able to select or inherit the ISO from the currently active film roll.
+The light meter must not affect the implementation or usability of the core MVP.
 
 The application can then suggest a suitable combination of:
 
@@ -331,18 +331,21 @@ Each shot belongs to one film roll.
 
 ## 10. Data Storage
 
-Application data should be stored locally on the iPhone.
+Application data should be stored locally on the device.
 
-SwiftData will be used to persist structured data such as:
+SQLite will be used to persist structured data such as:
 
-- films,
+- film rolls,
 - ISO values,
 - frame numbers,
 - aperture,
 - shutter speed,
-- notes.
+- notes,
+- reference image paths.
 
-Reference photographs must also be stored locally and associated with the appropriate shot.
+Captured reference photographs will be stored as local files on the device.
+The path to each image will be stored together with the corresponding shot
+record in SQLite.
 
 Internet access should not be required for the core functionality.
 
@@ -370,33 +373,33 @@ It may later be added to automatically save the location where a photograph was 
 
 ## 12. Technologies
 
-### Swift
+### TypeScript
+Main programming language used for application development.
 
-Main programming language used for the iOS application.
+### React Native
+Used to create the mobile application interface and application logic.
 
-### SwiftUI
+### Expo
+React Native framework used to simplify development, testing and access
+to native device functionality.
 
-Used to create the user interface and application screens.
+### Expo Router
+Used for navigation between application screens.
 
-### SwiftData
-
+### expo-sqlite
 Used for local persistence of film rolls, shots and camera settings.
 
-### AVFoundation
+### expo-camera
+Used to access the phone camera and capture reference photographs.
 
-Used to access camera functionality and potentially retrieve exposure information for the light meter.
+### expo-file-system
+Used to store captured reference photographs permanently on the device.
 
-### Xcode
+### Node.js / Expo CLI
+Used to run and manage the application during development.
 
-Development environment used to build, run, test and debug the application.
-
-### Git
-
-Used for version control.
-
-### GitHub
-
-Used to store the repository and manage development history.
+### Git / GitHub
+Used for version control and repository management.
 
 ---
 

@@ -92,69 +92,73 @@ The light meter may be added later as a separate extension after the MVP is comp
 
 Use the following technologies:
 
-- **Swift** – application language.
-- **SwiftUI** – user interface.
-- **SwiftData** – local persistence.
-- **UIKit bridge where necessary** – camera capture may be wrapped for use in SwiftUI.
-- **Xcode** – development environment.
-- **Git / GitHub** – version control only.
+- TypeScript
+- React Native
+- Expo
+- Expo Router
+- expo-sqlite
+- expo-camera
+- expo-file-system
+- Node.js / npm
+- Git / GitHub
 
-## Deployment Target
+## Development Environment
 
-Use:
+Primary development environment:
 
-```text
-iOS 17.0+
-```
+- Windows
+- VS Code
+- Node.js LTS
+- Expo CLI
 
-Reason: SwiftData is available starting with iOS 17 and keeps persistence simple for this project.
+The application should be runnable during development using:
+
+- Android Emulator on Windows,
+- physical Android device,
+- Expo web where the feature supports it,
+- physical iPhone through an Expo-compatible development workflow.
+
+A local iOS Simulator is not required because development is performed on Windows.
 
 ## External Dependencies
 
-Do not use third-party packages for the MVP.
-
-No CocoaPods or Swift Package Manager dependencies should be necessary.
+Prefer Expo SDK packages and avoid unnecessary third-party dependencies.
 
 ---
 
 # 5. High-Level Architecture
 
-Use a simple feature-based SwiftUI architecture.
+Use a simple React Native architecture.
 
-The application does not need a networking layer, backend, repository pattern, coordinator framework, dependency injection framework, or external state-management library.
-
-High-level flow:
-
-```text
-SwiftUI Views
-     |
-     v
-Local View State / SwiftData Query
-     |
-     v
-SwiftData Models
-     |
-     v
-Persistent Local Storage
-```
+React Native Screens
+        |
+        v
+React Hooks / Component State
+        |
+        v
+Data Access Layer
+        |
+        v
+SQLite Database
 
 Camera flow:
 
-```text
-AddShotView
-     |
-     v
-CameraPicker / Camera View
-     |
-     v
-Captured UIImage
-     |
-     v
-JPEG Data
-     |
-     v
-Shot.referenceImageData
-```
+Add Shot Screen
+        |
+        v
+Expo Camera
+        |
+        v
+Temporary image URI
+        |
+        v
+Expo FileSystem
+        |
+        v
+Permanent local image
+        |
+        v
+Image URI stored in SQLite
 
 ---
 
@@ -164,30 +168,49 @@ Use a structure similar to:
 
 ```text
 FilmNote/
-|
-├── FilmNoteApp.swift
-|
-├── Models/
-│   ├── FilmRoll.swift
-│   └── Shot.swift
-|
-├── Views/
-│   ├── FilmRollListView.swift
-│   ├── AddFilmView.swift
-│   ├── FilmRollDetailView.swift
-│   ├── AddShotView.swift
-│   ├── ShotDetailView.swift
-│   └── CameraPicker.swift
-|
-├── Components/
-│   ├── FilmRollRow.swift
-│   ├── ShotRow.swift
-│   └── SettingPicker.swift
-|
-├── Constants/
-│   └── CameraSettings.swift
-|
-└── Assets.xcassets
+│
+├── src/
+│   ├── app/
+│   │   ├── _layout.tsx
+│   │   ├── index.tsx
+│   │   │
+│   │   ├── film/
+│   │   │   ├── new.tsx
+│   │   │   └── [id]/
+│   │   │       ├── index.tsx
+│   │   │       └── shot/
+│   │   │           └── new.tsx
+│   │   │
+│   │   └── shot/
+│   │       └── [id].tsx
+│   │
+│   ├── components/
+│   │   ├── FilmRollRow.tsx
+│   │   ├── ShotRow.tsx
+│   │   └── SettingPicker.tsx
+│   │
+│   ├── database/
+│   │   ├── database.ts
+│   │   └── migrations.ts
+│   │
+│   ├── services/
+│   │   ├── camera.ts
+│   │   └── imageStorage.ts
+│   │
+│   ├── constants/
+│   │   └── cameraSettings.ts
+│   │
+│   └── types/
+│       ├── FilmRoll.ts
+│       └── Shot.ts
+│
+├── app.json
+├── package.json
+├── tsconfig.json
+├── project.md
+├── SPEC.md
+├── design.md
+└── README.md
 ```
 
 Do not create additional layers unless the implementation genuinely requires them.
@@ -215,168 +238,55 @@ Each shot belongs to one film roll.
 
 # 8. FilmRoll Model
 
-Use a SwiftData `@Model`.
-
-Recommended implementation shape:
-
-```swift
-@Model
-final class FilmRoll {
-    var id: UUID
-    var name: String
-    var iso: Int
-    var totalFrames: Int
-    var createdAt: Date
-
-    @Relationship(deleteRule: .cascade, inverse: \Shot.filmRoll)
-    var shots: [Shot]
-
-    init(
-        id: UUID = UUID(),
-        name: String,
-        iso: Int,
-        totalFrames: Int,
-        createdAt: Date = Date(),
-        shots: [Shot] = []
-    ) {
-        self.id = id
-        self.name = name
-        self.iso = iso
-        self.totalFrames = totalFrames
-        self.createdAt = createdAt
-        self.shots = shots
-    }
-}
 ```
-
-## Derived Properties
-
-Do not persist values that can be derived from existing data.
-
-Useful computed values:
-
-```swift
-var usedFrames: Int {
-    shots.count
-}
-
-var remainingFrames: Int {
-    max(totalFrames - shots.count, 0)
-}
-
-var isFull: Bool {
-    shots.count >= totalFrames
-}
-
-var nextFrameNumber: Int {
-    shots.count + 1
-}
+CREATE TABLE film_rolls (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    iso INTEGER NOT NULL,
+    total_frames INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
 ```
-
-If shots may later be deleted, `nextFrameNumber` should instead be based on the maximum existing frame number:
-
-```swift
-(shots.map(\.frameNumber).max() ?? 0) + 1
-```
-
-For the MVP, deletion is not required, but using the maximum frame number is safer.
 
 ---
 
 # 9. Shot Model
 
-Use a SwiftData `@Model`.
-
-Recommended implementation shape:
-
-```swift
-@Model
-final class Shot {
-    var id: UUID
-    var frameNumber: Int
-    var aperture: String
-    var shutterSpeed: String
-    var note: String?
-    var createdAt: Date
-    var referenceImageData: Data
-
-    var filmRoll: FilmRoll?
-
-    init(
-        id: UUID = UUID(),
-        frameNumber: Int,
-        aperture: String,
-        shutterSpeed: String,
-        note: String? = nil,
-        createdAt: Date = Date(),
-        referenceImageData: Data,
-        filmRoll: FilmRoll? = nil
-    ) {
-        self.id = id
-        self.frameNumber = frameNumber
-        self.aperture = aperture
-        self.shutterSpeed = shutterSpeed
-        self.note = note
-        self.createdAt = createdAt
-        self.referenceImageData = referenceImageData
-        self.filmRoll = filmRoll
-    }
-}
 ```
+CREATE TABLE shots (
+    id TEXT PRIMARY KEY NOT NULL,
+    film_roll_id TEXT NOT NULL,
+    frame_number INTEGER NOT NULL,
+    aperture TEXT NOT NULL,
+    shutter_speed TEXT NOT NULL,
+    note TEXT,
+    created_at TEXT NOT NULL,
+    reference_image_uri TEXT NOT NULL,
 
-## Why ISO Is Not Stored on Shot
+    FOREIGN KEY (film_roll_id)
+        REFERENCES film_rolls(id)
+        ON DELETE CASCADE,
 
-ISO belongs to the film roll.
-
-A shot should display:
-
-```swift
-shot.filmRoll?.iso
+    UNIQUE (film_roll_id, frame_number)
+);
 ```
-
-Do not duplicate ISO inside every shot unless a later requirement explicitly allows per-frame ISO overrides.
-
----
 
 # 10. Reference Image Storage
 
-For the MVP, store the captured reference image as compressed JPEG `Data` directly on `Shot`.
+Reference images must be stored as files in the application's persistent document directory.
 
-This is acceptable because:
+After taking a photo with `expo-camera`:
 
-- the project is small,
-- each film has a limited number of frames,
-- implementation stays simple,
-- persistence is handled by SwiftData.
+1. receive the temporary image URI from `takePictureAsync`,
+2. create a unique filename for the shot,
+3. copy or move the image from the temporary cache location to the
+   application document directory using `expo-file-system`,
+4. store the permanent file URI in `shots.reference_image_uri`,
+5. use this URI to display the image later.
 
-Before saving:
+Do not store full image data directly in SQLite.
 
-1. receive `UIImage`,
-2. resize it to a reasonable maximum dimension if necessary,
-3. compress to JPEG,
-4. save the resulting `Data`.
-
-Recommended JPEG compression quality:
-
-```swift
-0.7
-```
-
-The reference image is for identification, not archival quality.
-
-Do not save full-resolution multi-megabyte images unless necessary.
-
-A helper may convert:
-
-```swift
-UIImage -> JPEG Data
-```
-
-and when displaying:
-
-```swift
-Data -> UIImage -> SwiftUI Image
-```
+The image must remain available after the application is terminated and reopened.
 
 ---
 
@@ -388,27 +298,16 @@ Use predefined values instead of free-text input.
 
 Recommended:
 
-```swift
-let isoValues = [
-    50,
-    100,
-    200,
-    400,
-    800,
-    1600,
-    3200
-]
+```
+export const ISO_VALUES = [50, 100, 200, 400, 800, 1600, 3200];
 ```
 
 ## Film Exposure Counts
 
 For the MVP:
 
-```swift
-let exposureCounts = [
-    24,
-    36
-]
+```
+export const EXPOSURE_COUNTS = [24, 36];
 ```
 
 Optionally include `12` if desired, but it is not required.
@@ -417,72 +316,48 @@ Optionally include `12` if desired, but it is not required.
 
 Recommended:
 
-```swift
-let apertureValues = [
-    "f/1.4",
-    "f/2",
-    "f/2.8",
-    "f/4",
-    "f/5.6",
-    "f/8",
-    "f/11",
-    "f/16",
-    "f/22"
-]
+```
+export const APERTURE_VALUES = [
+  "f/1.4", "f/2", "f/2.8", "f/4", "f/5.6",
+  "f/8", "f/11", "f/16", "f/22"
+];
 ```
 
 ## Shutter Speed Values
 
 Recommended:
 
-```swift
-let shutterSpeedValues = [
-    "1s",
-    "1/2",
-    "1/4",
-    "1/8",
-    "1/15",
-    "1/30",
-    "1/60",
-    "1/125",
-    "1/250",
-    "1/500",
-    "1/1000"
-]
+```
+export const SHUTTER_SPEED_VALUES = [
+  "1s", "1/2", "1/4", "1/8", "1/15",
+  "1/30", "1/60", "1/125", "1/250",
+  "1/500", "1/1000"
+];
 ```
 
 These values may live in:
 
 ```text
-Constants/CameraSettings.swift
+src/constants/cameraSettings.ts
 ```
 
 ---
 
 # 12. App Entry Point
 
-`FilmNoteApp.swift` must configure a SwiftData model container containing both models.
+Expo Router will use `src/app/_layout.tsx` as the root application layout.
 
-Conceptually:
+The root layout is responsible for:
 
-```swift
-@main
-struct FilmNoteApp: App {
-    var body: some Scene {
-        WindowGroup {
-            FilmRollListView()
-        }
-        .modelContainer(for: [
-            FilmRoll.self,
-            Shot.self
-        ])
-    }
-}
-```
+- initializing the SQLite database,
+- running database migrations,
+- configuring the navigation stack.
 
-The first screen must be `FilmRollListView`.
+The initial route is:
 
-No onboarding screen is required.
+`src/app/index.tsx`
+
+which displays the Film Roll List.
 
 ---
 
@@ -491,7 +366,7 @@ No onboarding screen is required.
 File:
 
 ```text
-FilmRollListView.swift
+src/app/index.tsx
 ```
 
 ## Purpose
@@ -500,11 +375,7 @@ Display all previously created film rolls and allow the user to create a new one
 
 ## Data
 
-Use SwiftData:
-
-```swift
-@Query
-```
+Load film rolls from SQLite through the data access layer.
 
 Sort film rolls by creation date, newest first.
 
@@ -556,13 +427,13 @@ Create your first film roll to start recording shots.
 Tap film roll:
 
 ```text
-FilmRollListView -> FilmRollDetailView
+navigate to /film/[id]
 ```
 
 Tap `+`:
 
 ```text
-present AddFilmView as sheet
+navigate to /film/new
 ```
 
 ---
@@ -572,7 +443,7 @@ present AddFilmView as sheet
 File:
 
 ```text
-AddFilmView.swift
+src/app/film/new.tsx
 ```
 
 ## Purpose
@@ -587,8 +458,8 @@ Required.
 
 Use:
 
-```swift
-TextField
+```text
+TextInput
 ```
 
 Example:
@@ -652,10 +523,9 @@ ISO and exposure count always have valid predefined selections.
 On save:
 
 1. trim film name,
-2. create `FilmRoll`,
-3. insert into `modelContext`,
-4. save if needed,
-5. dismiss AddFilmView.
+2. create the `FilmRoll` record,
+3. insert it into SQLite through the data access layer,
+4. return to the Film Roll List.
 
 The newly created roll should then appear in the Film Roll List.
 
@@ -666,7 +536,7 @@ The newly created roll should then appear in the Film Roll List.
 File:
 
 ```text
-FilmRollDetailView.swift
+src/app/film/[id]/index.tsx
 ```
 
 ## Purpose
@@ -719,7 +589,7 @@ Example:
              f/5.6 · 1/250
 ```
 
-Tap a row to open `ShotDetailView`.
+Tap a row to navigate to `/shot/[id]`.
 
 ## Add Shot Button
 
@@ -733,19 +603,13 @@ It may be:
 
 - toolbar button,
 - bottom button,
-- floating-style SwiftUI button.
+- floating-style button.
 
 Keep it obvious.
 
 ## Film Full Behavior
 
-If:
-
-```swift
-filmRoll.isFull == true
-```
-
-disable the Add Shot action.
+If the derived film state indicates that all frames have been used, disable the Add Shot action.
 
 Display:
 
@@ -762,7 +626,7 @@ Do not allow the user to create frame `totalFrames + 1`.
 File:
 
 ```text
-AddShotView.swift
+src/app/film/[id]/shot/new.tsx
 ```
 
 ## Purpose
@@ -826,17 +690,9 @@ Use a picker, menu, horizontal selector, or wheel picker using `shutterSpeedValu
 
 Optional.
 
-Use:
+Use a React Native `TextInput`.
 
-```swift
-TextField
-```
-
-or:
-
-```swift
-TextEditor
-```
+A multiline `TextInput` may be used if a larger note field is preferred.
 
 Placeholder:
 
@@ -862,14 +718,13 @@ AND film is not full
 On save:
 
 1. calculate `frameNumber`,
-2. convert reference image to compressed JPEG Data,
+2. verify that a permanent reference image URI exists,
 3. trim note,
-4. convert empty note to `nil`,
-5. create `Shot`,
-6. associate it with the current `FilmRoll`,
-7. insert it into SwiftData / append to relationship,
-8. persist changes,
-9. dismiss AddShotView.
+4. convert an empty note to `null`,
+5. create the `Shot` record,
+6. associate it with the current `FilmRoll` using `film_roll_id`,
+7. insert the shot into SQLite through the data access layer,
+8. return to the Film Roll Detail screen.
 
 The Film Roll Detail screen must immediately show the new shot.
 
@@ -877,78 +732,21 @@ The Film Roll Detail screen must immediately show the new shot.
 
 # 17. Camera Capture
 
-File:
 
-```text
-CameraPicker.swift
-```
+Use `expo-camera`.
 
-## MVP Requirement
+The Add Shot screen opens a camera view using `CameraView`.
 
-The user must capture a new reference image using the device camera.
+Camera permission must be requested using Expo Camera permission APIs.
 
-Selecting an existing image from the photo library is not required.
+After capture:
 
-## Recommended Simple Implementation
+1. receive the temporary image URI,
+2. copy the image to permanent application storage,
+3. save the permanent URI in the Shot database record,
+4. show the image preview before saving.
 
-Use a SwiftUI wrapper around the system camera interface.
-
-A simple implementation may use:
-
-```swift
-UIImagePickerController
-```
-
-with:
-
-```swift
-sourceType = .camera
-```
-
-wrapped using:
-
-```swift
-UIViewControllerRepresentable
-```
-
-This is appropriate for the MVP because the application only needs still image capture.
-
-A fully custom AVFoundation camera UI is not required for the MVP.
-
-AVFoundation can be introduced later for the light meter extension.
-
-## Camera Availability
-
-Before opening the camera, check:
-
-```swift
-UIImagePickerController.isSourceTypeAvailable(.camera)
-```
-
-If camera is unavailable, show an error message.
-
-This is important for the iOS Simulator, where a physical camera may not be available.
-
-## Permission
-
-Add the required key to `Info.plist`:
-
-```text
-Privacy - Camera Usage Description
-```
-
-Value:
-
-```text
-FilmNote uses the camera to capture a reference image for your analog photograph.
-```
-
-If camera permission is denied:
-
-- do not crash,
-- show an explanatory alert,
-- offer an `Open Settings` action if practical.
-
+The application must handle denied camera permission without crashing.
 ---
 
 # 18. Screen 5 – Shot Detail
@@ -956,7 +754,7 @@ If camera permission is denied:
 File:
 
 ```text
-ShotDetailView.swift
+src/app/shot/[id].tsx
 ```
 
 ## Purpose
@@ -998,7 +796,7 @@ Subject in shade
 13 Nov 2026, 14:32
 ```
 
-If note is `nil`, omit the Note section.
+If note is `null`, omit the Note section.
 
 ## Editing
 
@@ -1012,55 +810,29 @@ Deleting an existing shot is not required for MVP.
 
 # 19. Navigation
 
-Use:
-
-```swift
-NavigationStack
-```
-
-Recommended flow:
-
-```text
-FilmRollListView
-    |
-    +-- AddFilmView (sheet)
-    |
-    +-- FilmRollDetailView
-            |
-            +-- AddShotView (sheet)
-            |       |
-            |       +-- CameraPicker (sheet/fullScreenCover)
-            |
-            +-- ShotDetailView
-```
-
-Do not add a tab bar for the MVP.
-
-There is only one primary feature hierarchy, so tab navigation would add unnecessary complexity.
+/                         Film Roll List
+/film/new                 Add Film
+/film/[id]                Film Roll Detail
+/film/[id]/shot/new       Add Shot
+/shot/[id]                Shot Detail
 
 ---
 
 # 20. State Management
 
-Prefer native SwiftUI state tools.
+Use standard React state and hooks.
 
 Use:
 
-- `@State` for temporary form values,
-- `@Binding` for child view bindings where needed,
-- `@Environment(\.modelContext)` for persistence,
-- `@Query` for SwiftData queries,
-- model objects passed through navigation.
+- `useState` for temporary form state,
+- `useEffect` where lifecycle synchronization is required,
+- route parameters from Expo Router,
+- SQLite queries for persistent application data.
 
-Do not use:
+Do not introduce Redux, Zustand or another global state library unless a
+clear requirement appears later.
 
-- Redux,
-- TCA,
-- Combine-based custom architecture,
-- external dependency injection frameworks,
-- global singleton application state.
-
-The project is too small to justify them.
+Persistent film and shot data must never exist only in component state.
 
 ---
 
@@ -1072,15 +844,21 @@ All film rolls and shots must remain available after:
 - closing the application,
 - terminating and reopening the application.
 
-This must be achieved using SwiftData persistence.
+FilmRoll metadata
+        ↓
+     SQLite
 
-Do not keep core application data only in:
+Shot metadata
+        ↓
+     SQLite
 
-```swift
-@State
-```
-
-or in-memory arrays.
+Reference photo
+        ↓
+Expo FileSystem
+        ↓
+permanent URI
+        ↓
+stored in shots.reference_image_uri
 
 ## Persistence Test
 
@@ -1239,7 +1017,7 @@ The user should always know what action to take next.
 
 # 25. Visual Design
 
-The MVP should use standard native iOS styling.
+The MVP should use simple, platform-appropriate React Native styling.
 
 Priorities:
 
@@ -1251,25 +1029,25 @@ Priorities:
 Use:
 
 - system fonts,
-- standard navigation bars,
-- standard forms and lists,
-- standard buttons,
-- SF Symbols where useful.
+- standard navigation headers,
+- simple forms and lists,
+- standard buttons and touchable controls,
+- platform-compatible icons where useful.
 
 Do not spend implementation time on a custom design system before MVP functionality works.
 
-## Suggested Symbols
+## Suggested Icons
 
-Possible SF Symbols:
+Possible icon concepts:
 
 ```text
 film
 camera
 plus
-photo
-camera.aperture
+image
+aperture
 clock
-note.text
+note
 ```
 
 Use them only where they improve clarity.
@@ -1278,17 +1056,17 @@ Use them only where they improve clarity.
 
 # 26. Accessibility
 
-Use native SwiftUI controls whenever possible.
+Use standard React Native accessibility properties and platform-native behavior.
 
 Ensure:
 
 - buttons have text labels or accessibility labels,
 - reference images have reasonable accessibility descriptions,
-- text is compatible with Dynamic Type where practical,
+- text scaling is supported where practical,
 - controls are not identified only by color,
-- touch targets use normal iOS sizing.
+- touch targets use appropriate mobile sizing.
 
-Accessibility improvements must not block MVP completion but basic native behavior should be preserved.
+Accessibility improvements must not block MVP completion but basic platform accessibility behavior should be preserved.
 
 ---
 
@@ -1305,7 +1083,7 @@ However:
 - do not run expensive camera processing in the background,
 - avoid loading full-resolution images when only thumbnails are needed if performance becomes an issue.
 
-For the expected number of film rolls and shots, SwiftData is sufficient.
+For the expected number of film rolls and shots, expo-sqlite and local file storage are sufficient.
 
 ---
 
@@ -1334,108 +1112,90 @@ The LLM/developer should implement the application in this order.
 
 ## Step 1 – Project Setup
 
-- create SwiftUI iOS application,
-- set deployment target to iOS 17+,
-- configure SwiftData,
-- create folder structure.
+- create Expo React Native project with TypeScript,
+- configure Expo Router,
+- install expo-sqlite,
+- install expo-camera,
+- install expo-file-system,
+- create the required project structure,
+- verify the project starts successfully on Windows.
 
-## Step 2 – Data Models
+## Step 2 – Database and Data Models
 
-Implement:
-
-```text
-FilmRoll
-Shot
-```
-
-Configure relationship and cascade deletion.
-
-Verify the project builds.
+- initialize SQLite,
+- enable foreign keys,
+- create database migrations,
+- create `film_rolls` table,
+- create `shots` table,
+- define TypeScript interfaces,
+- implement basic database access functions.
 
 ## Step 3 – Film Roll List
 
-Implement:
-
-- FilmRollListView,
-- SwiftData query,
-- empty state,
-- navigation.
+- implement `src/app/index.tsx`,
+- load film rolls from SQLite,
+- implement empty state,
+- implement navigation.
 
 ## Step 4 – Add Film
 
-Implement:
-
-- name input,
+- film name input,
 - ISO selection,
 - exposure count selection,
 - validation,
-- persistence.
-
-At this point the user must be able to create and reopen persistent film rolls.
+- SQLite persistence.
 
 ## Step 5 – Film Roll Detail
 
-Implement:
-
-- film information,
-- frame count,
-- empty shot state,
-- shot list placeholder,
+- load selected film,
+- display film information,
+- calculate used and remaining frames,
+- load shots,
 - Add Shot action.
 
 ## Step 6 – Add Shot Without Camera
 
-Implement:
-
 - automatic frame number,
-- aperture picker,
-- shutter speed picker,
+- aperture selection,
+- shutter speed selection,
 - optional note,
-- shot persistence.
+- temporary development image if necessary.
 
-Use temporary image placeholder only during development if needed.
-
-## Step 7 – Camera
-
-Implement:
+## Step 7 – Camera and Image Storage
 
 - camera permission,
-- camera picker,
-- captured image preview,
-- image compression,
-- persistence with Shot.
-
-Remove any temporary image workaround.
+- CameraView,
+- image capture,
+- image preview,
+- copy image to persistent document storage,
+- save permanent image URI with Shot.
 
 ## Step 8 – Shot List and Detail
 
-Implement:
-
 - ShotRow,
-- thumbnails,
+- image thumbnails,
 - shot navigation,
-- ShotDetailView.
+- shot detail screen.
 
 ## Step 9 – Validation and Edge Cases
 
-Implement:
-
-- prevent overfilling film,
-- missing-field handling,
-- camera errors,
+- prevent film overflow,
+- required-field validation,
+- camera permission errors,
+- missing image handling,
 - empty states.
 
 ## Step 10 – Persistence Verification
 
-Perform the full persistence test.
+Perform the complete persistence test.
 
 ## Step 11 – UI Cleanup
 
-Only after MVP functionality works:
+Only after the MVP works:
 
 - spacing,
 - labels,
-- SF Symbols,
+- icons,
 - minor visual polish.
 
 ---
@@ -1563,7 +1323,9 @@ The MVP is done when:
 - all acceptance tests pass,
 - data survives an application restart,
 - the project builds without errors,
-- the main flows work on a physical iPhone,
+- the main flows work in the Windows development environment using Android Emulator or a physical development device,
+- the final iOS application can be built through the Expo/EAS workflow,
+- camera functionality is verified on a physical mobile device.
 - no backend or internet connection is required,
 - the user cannot create more shots than the film exposure count,
 - a saved shot always has a reference image, aperture, shutter speed and frame number.
@@ -1574,30 +1336,38 @@ The MVP is done when:
 
 When using this document as input to an LLM, the LLM should:
 
-1. implement the MVP before any optional features,
-2. use SwiftUI and SwiftData,
-3. target iOS 17+,
-4. avoid third-party dependencies,
-5. keep the architecture simple,
-6. create compilable code rather than pseudocode,
-7. implement one coherent feature at a time,
-8. preserve the `FilmRoll -> Shot` relationship,
-9. use predefined aperture, shutter speed and ISO values,
-10. persist the reference image with each shot,
-11. test persistence explicitly,
-12. not implement the light meter unless separately requested,
-13. not add authentication, networking, cloud storage, GPS or social features,
-14. not redesign the product scope without explicit instruction.
+1. implement the MVP before optional features,
+2. use TypeScript and React Native,
+3. use Expo and Expo Router,
+4. use expo-sqlite for structured persistent data,
+5. use expo-camera for reference image capture,
+6. use expo-file-system for permanent image storage,
+7. avoid unnecessary third-party dependencies,
+8. keep the architecture simple,
+9. implement one coherent feature at a time,
+10. preserve the FilmRoll -> Shot relationship,
+11. use predefined aperture, shutter speed and ISO values,
+12. persist every saved reference image,
+13. test persistence explicitly,
+14. not implement the light meter unless separately requested,
+15. not add authentication, networking, cloud storage, GPS or social features,
+16. not redesign the product scope without explicit instruction.
 
-If an implementation detail is ambiguous, prefer the simplest native iOS solution that satisfies the acceptance tests.
+If an implementation detail is ambiguous, prefer the simplest Expo-compatible
+solution that satisfies the acceptance tests.
 
 ---
 
 # 33. Future Extension – Light Meter
 
-This section is informational only and must not block MVP implementation.
+After the MVP is complete, a simple light meter may be investigated as a
+separate extension.
 
-After the MVP is complete, a simple light meter may be added using AVFoundation.
+Its implementation depends on whether the required low-level exposure data
+is available through the selected React Native / Expo camera APIs. Native
+platform integration may be required.
+
+The light meter must not affect or block the MVP.
 
 Possible future flow:
 
