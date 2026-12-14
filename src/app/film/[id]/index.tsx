@@ -1,6 +1,7 @@
 import { Link, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Button, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { getFilmRoll, getShotsForFilmRoll } from "../../../database/database";
 import type { FilmRoll } from "../../../types/FilmRoll";
 import type { Shot } from "../../../types/Shot";
@@ -15,16 +16,16 @@ export default function FilmDetail() {
     Promise.all([getFilmRoll(id), getShotsForFilmRoll(id)]).then(([roll, entries]) => { if (active) { setFilm(roll); setShots(entries); setError(!roll); } }, () => { if (active) setError(true); });
     return () => { active = false; };
   }, [id]));
-  if (error) return <Text>Unable to load film.</Text>;
+  if (error) return <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 }}><Text>Unable to load film.</Text></SafeAreaView>;
   if (!film) return null;
   const full = shots.length >= film.total_frames;
-  return <View style={{ flex: 1, padding: 20, gap: 12 }}>
+  return <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20, gap: 12 }}>
     <Stack.Screen options={{ title: film.name }} />
     <Text style={{ fontSize: 22, fontWeight: "600" }}>{film.name}</Text><Text>ISO {film.iso}</Text><Text>{shots.length} / {film.total_frames} frames used</Text><Text>{Math.max(0, film.total_frames - shots.length)} frames remaining</Text>
     {shots.length === 0 && <Text>No shots recorded yet.</Text>}
     <ScrollView>{shots.map(shot => <ShotRow key={shot.id} shot={shot} />)}</ScrollView>
     {full ? <><Text>Film completed – all frames have been used.</Text><Button title="Add Shot" disabled /></> : <Link href={{ pathname: "/film/[id]/shot/new" as never, params: { id } }} asChild><Button title="Add Shot" /></Link>}
-  </View>;
+  </SafeAreaView>;
 }
 
 function ShotRow({ shot }: { shot: Shot }) {
