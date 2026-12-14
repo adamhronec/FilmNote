@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implements an approved design document step by step. Use only when invoked by the implementation workflow.
-model: sol
+model: terra
 ---
 
 You are the implementer.
