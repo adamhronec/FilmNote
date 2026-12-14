@@ -1,9 +1,28 @@
-import { Text, View } from "react-native";
+import { Link, Stack, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Button, FlatList, Pressable, Text, View } from "react-native";
+import { getFilmRolls, getShotsForFilmRoll } from "../database/database";
+import type { FilmRoll } from "../types/FilmRoll";
 
 export default function Index() {
-  return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      <Text>FilmNote</Text>
-    </View>
-  );
+  const [rolls, setRolls] = useState<(FilmRoll & { used: number })[]>([]);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoading(true);
+    (async () => {
+      try {
+        const films = await getFilmRolls();
+        const data = await Promise.all(films.map(async film => ({ ...film, used: (await getShotsForFilmRoll(film.id)).length })));
+        if (active) { setRolls(data); setError(false); }
+      } catch { if (active) setError(true); }
+      finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, []));
+  return <View style={{ flex: 1, padding: 20 }}>
+    <Stack.Screen options={{ title: "FilmNote", headerRight: () => <Link href="/film/new" asChild><Button title="Add Film" /></Link> }} />
+    {loading ? <Text>Loading film rolls...</Text> : error ? <Text>Unable to load film rolls.</Text> : <FlatList data={rolls} keyExtractor={item => item.id} ListEmptyComponent={<View><Text>No film rolls yet</Text><Text>Create your first film roll to start recording shots.</Text><Link href="/film/new" asChild><Button title="Add Film" /></Link></View>} renderItem={({ item }) => <Link href={{ pathname: "/film/[id]", params: { id: item.id } }} asChild><Pressable style={{ paddingVertical: 16 }}><Text>{item.name}</Text><Text>ISO {item.iso}</Text><Text>{item.used} / {item.total_frames} frames</Text></Pressable></Link>} />}
+  </View>;
 }
