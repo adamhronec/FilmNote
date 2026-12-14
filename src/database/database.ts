@@ -1,0 +1,56 @@
+import * as SQLite from "expo-sqlite";
+import type { FilmRoll } from "../types/FilmRoll";
+import type { Shot } from "../types/Shot";
+import { migrateDatabase } from "./migrations";
+
+let database: Promise<SQLite.SQLiteDatabase> | undefined;
+
+export function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
+  if (!database) {
+    database = (async () => {
+      const db = await SQLite.openDatabaseAsync("filmnote.db");
+      try {
+        await db.execAsync("PRAGMA foreign_keys = ON");
+        await migrateDatabase(db);
+        return db;
+      } catch (error) {
+        await db.closeAsync();
+        throw error;
+      }
+    })().catch((error) => {
+      database = undefined;
+      throw error;
+    });
+  }
+  return database;
+}
+
+export async function createFilmRoll(roll: FilmRoll): Promise<void> {
+  const db = await initializeDatabase();
+  await db.runAsync("INSERT INTO film_rolls (id, name, iso, total_frames, created_at) VALUES (?, ?, ?, ?, ?)", roll.id, roll.name, roll.iso, roll.total_frames, roll.created_at);
+}
+
+export async function getFilmRolls(): Promise<FilmRoll[]> {
+  const db = await initializeDatabase();
+  return db.getAllAsync<FilmRoll>("SELECT * FROM film_rolls ORDER BY created_at DESC");
+}
+
+export async function getFilmRoll(id: string): Promise<FilmRoll | null> {
+  const db = await initializeDatabase();
+  return db.getFirstAsync<FilmRoll>("SELECT * FROM film_rolls WHERE id = ?", id);
+}
+
+export async function createShot(shot: Shot): Promise<void> {
+  const db = await initializeDatabase();
+  await db.runAsync("INSERT INTO shots (id, film_roll_id, frame_number, aperture, shutter_speed, note, created_at, reference_image_uri) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", shot.id, shot.film_roll_id, shot.frame_number, shot.aperture, shot.shutter_speed, shot.note, shot.created_at, shot.reference_image_uri);
+}
+
+export async function getShotsForFilmRoll(filmRollId: string): Promise<Shot[]> {
+  const db = await initializeDatabase();
+  return db.getAllAsync<Shot>("SELECT * FROM shots WHERE film_roll_id = ? ORDER BY frame_number DESC", filmRollId);
+}
+
+export async function getShot(id: string): Promise<Shot | null> {
+  const db = await initializeDatabase();
+  return db.getFirstAsync<Shot>("SELECT * FROM shots WHERE id = ?", id);
+}
