@@ -42,7 +42,13 @@ export async function getFilmRoll(id: string): Promise<FilmRoll | null> {
 
 export async function createShot(shot: Shot): Promise<void> {
   const db = await initializeDatabase();
-  await db.runAsync("INSERT INTO shots (id, film_roll_id, frame_number, aperture, shutter_speed, note, created_at, reference_image_uri) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", shot.id, shot.film_roll_id, shot.frame_number, shot.aperture, shot.shutter_speed, shot.note, shot.created_at, shot.reference_image_uri);
+  const result = await db.runAsync(`INSERT INTO shots (id, film_roll_id, frame_number, aperture, shutter_speed, note, created_at, reference_image_uri)
+    SELECT ?, film_rolls.id, next_frame.frame_number, ?, ?, ?, ?, ?
+    FROM film_rolls
+    CROSS JOIN (SELECT COALESCE(MAX(frame_number), 0) + 1 AS frame_number FROM shots WHERE film_roll_id = ?) AS next_frame
+    WHERE film_rolls.id = ? AND next_frame.frame_number <= film_rolls.total_frames`,
+    shot.id, shot.aperture, shot.shutter_speed, shot.note, shot.created_at, shot.reference_image_uri, shot.film_roll_id, shot.film_roll_id);
+  if (result.changes !== 1) throw new Error("Film is full or unavailable.");
 }
 
 export async function getShotsForFilmRoll(filmRollId: string): Promise<Shot[]> {

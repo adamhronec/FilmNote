@@ -20,7 +20,7 @@ export default function FilmDetail() {
   const full = shots.length >= film.total_frames;
   return <View style={{ flex: 1, padding: 20, gap: 12 }}>
     <Stack.Screen options={{ title: film.name }} />
-    <Text>{film.name}</Text><Text>ISO {film.iso}</Text><Text>{shots.length} / {film.total_frames} frames used</Text><Text>{Math.max(0, film.total_frames - shots.length)} frames remaining</Text>
+    <Text style={{ fontSize: 22, fontWeight: "600" }}>{film.name}</Text><Text>ISO {film.iso}</Text><Text>{shots.length} / {film.total_frames} frames used</Text><Text>{Math.max(0, film.total_frames - shots.length)} frames remaining</Text>
     {shots.length === 0 && <Text>No shots recorded yet.</Text>}
     <ScrollView>{shots.map(shot => <ShotRow key={shot.id} shot={shot} />)}</ScrollView>
     {full ? <><Text>Film completed – all frames have been used.</Text><Button title="Add Shot" disabled /></> : <Link href={{ pathname: "/film/[id]/shot/new" as never, params: { id } }} asChild><Button title="Add Shot" /></Link>}
@@ -28,5 +28,6 @@ export default function FilmDetail() {
 }
 
 function ShotRow({ shot }: { shot: Shot }) {
-  return <Link href={{ pathname: "/shot/[id]" as never, params: { id: shot.id } }} asChild><Pressable style={{ flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 8 }}><Image source={{ uri: shot.reference_image_uri }} accessibilityLabel={`Frame ${shot.frame_number} reference`} style={{ width: 72, height: 72 }} /><View><Text>Frame {shot.frame_number}</Text><Text>{shot.aperture} · {shot.shutter_speed}</Text></View></Pressable></Link>;
+  const [imageError, setImageError] = useState(false);
+  return <Link href={{ pathname: "/shot/[id]" as never, params: { id: shot.id } }} asChild><Pressable accessibilityRole="button" accessibilityLabel={`Frame ${shot.frame_number}, ${shot.aperture}, ${shot.shutter_speed}`} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#ddd" }}>{imageError ? <Text style={{ width: 72 }}>Photo unavailable</Text> : <Image source={{ uri: shot.reference_image_uri }} onError={() => setImageError(true)} accessibilityLabel={`Frame ${shot.frame_number} reference`} style={{ width: 72, height: 72 }} />}<View><Text>Frame {shot.frame_number}</Text><Text>{shot.aperture} · {shot.shutter_speed}</Text></View></Pressable></Link>;
 }
