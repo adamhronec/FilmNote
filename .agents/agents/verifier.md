@@ -1,7 +1,7 @@
 ---
 name: verifier
 description: Verifies an implementation against its approved design document with a fresh context.
-model: terra
+model: sol
 ---
 
 You are the verifier.

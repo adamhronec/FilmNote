@@ -68,7 +68,7 @@ base.
 Read `.agents/agents/implementer.md` and use it as the implementer's
 role instructions.
 
-Start the `implementer` agent using **model: Sol**.
+Start the `implementer` agent using **model: Terra**.
 
 Pass it ONLY:
 
@@ -113,7 +113,7 @@ Do not alter the implementation yourself.
 Read `.agents/agents/verifier.md` and use it as the verifier's role
 instructions.
 
-Start a NEW `verifier` agent using **model: Terra** with a fresh context.
+Start a NEW `verifier` agent using **model: Sol** with a fresh context.
 
 Pass it ONLY:
 
@@ -150,7 +150,7 @@ If the verdict is `PASS`:
 
 If the verdict is `FAIL` and the root cause is `implementation`:
 
-1. Start a NEW `implementer` agent using **model: Sol**.
+1. Start a NEW `implementer` agent using **model: Terra**.
 2. Use `.agents/agents/implementer.md` as its role instructions.
 3. Pass it ONLY:
    - the full design document,
@@ -161,7 +161,7 @@ If the verdict is `FAIL` and the root cause is `implementation`:
    the verifier.
 5. Collect a new Implementation Report.
 6. Collect a fresh `git diff BASE` and `git status --short`.
-7. Start a NEW verifier using **model: Terra** and repeat Step 3.
+7. Start a NEW verifier using **model: Sol** and repeat Step 3.
 
 Maximum verification/fix rounds: **2**.
 
@@ -202,9 +202,9 @@ Throughout the workflow, keep a concise internal log of each round:
 
 ```text
 Round 1
-Implementer: Sol
+Implementer: Terra
 Implementation result: complete | partial
-Verifier: Terra
+Verifier: Sol
 Verification verdict: PASS | FAIL
 Action: accepted | returned to implementer | stopped for design issue
 ```
@@ -219,8 +219,8 @@ Include the completed round log in the final handoff.
 - The orchestrator does not implement code.
 - The orchestrator does not perform the verifier's review.
 - Keep implementer and verifier contexts separate.
-- Always use **Sol** for the implementer.
-- Always use **Terra** for the verifier.
+- Always use **Terra** for the implementer.
+- Always use **Sol** for the verifier.
 - Do not expand the approved scope.
 - Do not silently resolve design contradictions.
 - Do not declare success without a verifier `PASS`.
