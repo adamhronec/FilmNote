@@ -96,7 +96,7 @@ Each film roll should display basic information that allows the user to quickly 
 
 The user should be able to open a film roll and see all shots associated with it.
 
-The application should automatically track the number of used and remaining frames.
+The application must automatically track used and remaining frames from saved shots. The number of recorded shots must not exceed the film's selected exposure capacity. Film rolls are displayed newest first; recorded shots are displayed with the highest frame number first.
 
 ### 6.2 Shot Logging
 
@@ -133,9 +133,9 @@ The user should not need to manually enter the film ISO for every shot because i
 
 ### 6.3 Reference Photo
 
-The user should be able to take a reference photograph using the iPhone camera.
+The user must capture a reference photograph using the iPhone camera for each saved shot. The user can preview and retake the photo before saving.
 
-The photo should be stored together with the corresponding shot record.
+Only a shot with a valid reference photo and both required exposure settings can be saved. The photo must be stored as a persistent local file linked to the saved shot.
 
 ### 6.4 Camera Settings
 
@@ -165,7 +165,7 @@ Examples:
 1/1000
 ```
 
-Using predefined values is preferred over free text because it makes recording a shot faster and reduces input errors.
+Use predefined values instead of free text to make recording a shot faster and reduce input errors. The required ISO choices are 50, 100, 200, 400, 800, 1600 and 3200. The required film exposure counts are 24 and 36; 12 may be included optionally. Supported aperture values range from f/1.4 to f/22 and shutter speeds from 1 second to 1/1000 second, using the predefined lists in the design document.
 
 ### 6.5 Notes
 
@@ -230,6 +230,8 @@ Select Shutter Speed
 Add Optional Note
     ↓
 Save Shot
+    ↓
+Film Detail (updated shot list)
 ```
 
 Creating a new film follows:
@@ -243,7 +245,7 @@ Enter Film Information
     ↓
 Save
     ↓
-Film Detail
+Film Roll List (new film visible)
 ```
 
 Optional light meter flow:
@@ -347,7 +349,7 @@ Captured reference photographs will be stored as local files on the device.
 The path to each image will be stored together with the corresponding shot
 record in SQLite.
 
-Internet access should not be required for the core functionality.
+Internet access must not be required for the core functionality in an installed or otherwise independently launchable device build. No account, backend or cloud synchronization is required. Development tooling may need a connection to load the app; that is not part of the offline product requirement.
 
 ---
 
@@ -415,7 +417,10 @@ The first version of FilmNote will intentionally not include:
 - cloud synchronization,
 - automatic detection of camera settings from photographs,
 - professional calibrated exposure measurement,
-- advanced photography statistics.
+- advanced photography statistics,
+- editing or deleting existing film rolls or shots.
+
+The light meter and GPS are future extensions, not MVP requirements. Film and shot editing/deletion are excluded to keep the initial workflow and frame numbering simple.
 
 These features are outside the main purpose of the application and would unnecessarily increase the complexity of the project.
 
@@ -436,7 +441,10 @@ The interface should:
 - minimize typing,
 - show the current film and frame number clearly,
 - allow fast selection of aperture and shutter speed,
-- make the primary "Add Shot" action easy to access.
+- make the primary "Add Shot" action easy to access,
+- keep headers and form controls within safe areas, without overlaps,
+- allow scrolling and access to required controls when the keyboard is open,
+- provide meaningful labels for fields and primary actions.
 
 ---
 
@@ -450,7 +458,7 @@ The application should clearly explain why camera access is required:
 
 If GPS is added in the future, location permission will also be required.
 
-The application should remain functional without GPS access.
+The application must remain functional without GPS access and must not request GPS or microphone permission for the MVP. Previously saved records remain viewable even if camera permission is denied.
 
 ---
 
@@ -462,7 +470,11 @@ The application should prevent or appropriately handle situations such as:
 - camera permission being denied,
 - saving a shot without selecting required exposure settings,
 - leaving the optional note empty,
-- deleting a film that contains existing shots.
+- canceling or retaking a photo, or encountering a camera error,
+- invalid or stale film/shot routes and missing saved reference files,
+- simultaneous or repeated save attempts, navigation during saving, and failed database or file writes.
+
+Editing/deleting existing film rolls or shots is outside the MVP. Failed or canceled operations must not consume frames, create incomplete records or delete previously saved data.
 
 The application should avoid losing saved shot information when it is closed and reopened.
 
@@ -484,3 +496,165 @@ The MVP can be considered complete when the user can:
 10. close and reopen the application without losing stored data.
 
 The light meter is considered an additional feature and is not required for the core application to be functional.
+
+---
+
+## 18. Detailed MVP Acceptance Criteria
+
+The following acceptance criteria define the mandatory MVP behavior. Each criterion has a stable test ID shared with the design document. A criterion passes only when all its expected results are met. The values used below are examples; the application must work for all supported values.
+
+### AT-01 – Create Film Roll
+
+- **Given:** The Film Roll List is open.
+- **When:** The user opens Add Film, enters `Kodak Gold 200`, selects ISO 200 and 36 exposures, and saves.
+- **Then:** Exactly one film roll is saved with the selected values and an automatically assigned creation date. The user returns to the Film Roll List, which immediately shows the new roll with `0 / 36` frames used.
+- Repeat with a different name, ISO and 24 exposures to verify that the selections are actually saved, not replaced by defaults.
+
+### AT-02 – Open Film Roll
+
+- **Given:** At least two different film rolls exist.
+- **When:** The user taps one of them.
+- **Then:** Film Roll Detail displays the selected film's name, ISO, total frames and used frames. The remaining count equals total frames minus used frames. Only shots belonging to this film appear.
+- A newly created roll displays zero used frames and a clear empty state with an Add Shot action.
+
+### AT-03 – Start a New Shot
+
+- **Given:** The selected film has unused frames.
+- **When:** The user taps Add Shot.
+- **Then:** The Add Shot screen opens for that film, displays its next frame number (Frame 1 for an empty roll), and offers reference photo capture, aperture and shutter speed selections, an optional note and a Save Shot action.
+- The frame number is read-only. Canceling or leaving an unsaved form does not create a shot or consume a frame.
+
+### AT-04 – Capture a Reference Image
+
+- **Given:** Add Shot is open on an iPhone with camera permission granted.
+- **When:** The user opens the camera and captures a reference image.
+- **Then:** The device captures a real photo and returns to the form with a visible preview and a Retake Photo action. No shot has been saved yet.
+- The preview corresponds to the captured photo, not to a placeholder or unrelated image.
+
+### AT-05 – Validate Required Shot Fields
+
+- **Given:** The Add Shot form is open for a film with available frames.
+- **When:** The reference image, aperture or shutter speed is missing or invalid.
+- **Then:** The user cannot save a shot. The Save Shot action becomes available when a valid photo and both valid exposure settings are present.
+- Aperture and shutter speed are chosen from the supported predefined values; unsupported values must not be persisted. ISO is inherited from the film roll and is not entered again for each shot.
+
+### AT-06 – Save a Shot
+
+- **Given:** A film has space for another frame and the user has captured an image and selected valid exposure settings.
+- **When:** The user taps Save Shot.
+- **Then:** Exactly one shot is persisted in SQLite with its film association, frame number, selected settings, automatic creation date/time, optional note and a reference to a file in persistent application storage.
+- The user returns to the correct Film Roll Detail after the save completes. The new shot is immediately visible, and the used/remaining frame counts reflect the saved shot without requiring the user to reopen the screen.
+- The persisted image is readable and corresponds to the final photo preview.
+
+### AT-07 – Optional Notes
+
+- **Given:** All required shot fields are valid.
+- **When:** The user saves one shot with an empty or whitespace-only note and another with a non-empty note.
+- **Then:** Both saves succeed. Empty notes are stored as absent and do not produce an empty Note section in Shot Detail. The non-empty note is displayed correctly when its shot is opened.
+
+### AT-08 – Automatic Frame Numbering
+
+- **Given:** A film contains frames 1, 2 and 3.
+- **When:** The user successfully saves a new shot.
+- **Then:** It is assigned frame 4 without manual input.
+- Frames are consecutive and unique within each film roll, starting at 1. A separate film begins at frame 1. Canceling a form, retaking a photo or failing to save must not consume a frame.
+
+### AT-09 – View Previously Recorded Shots
+
+- **Given:** A film has several saved shots.
+- **When:** The user opens its detail and selects a shot.
+- **Then:** The shot list is ordered by descending frame number and each row shows the thumbnail, frame number, aperture and shutter speed. Shot Detail shows the reference image, frame number, film name, inherited ISO, aperture, shutter speed, creation date/time and note when present.
+- Displayed values match the saved record. Back navigation returns to the appropriate film detail during normal navigation.
+
+### AT-10 – Enforce Film Capacity
+
+- **Given:** A 36-exposure film has 35 recorded shots.
+- **When:** The user adds and saves the next valid shot.
+- **Then:** Frame 36 is stored, the film shows `36 / 36`, a full-film message is displayed and Add Shot is unavailable.
+- Opening Add Shot through a stale/direct route for a full film must not show Frame 37 or offer capture/save. The user receives a full-film explanation and can return to the film detail.
+- The data access layer must also reject over-capacity and duplicate-frame writes, including concurrent save attempts. The same behavior applies to 24 exposures and any other supported capacity.
+
+### AT-11 – Persist Data and Images Across Restarts
+
+- **Given:** At least one roll with saved shots and real reference images exists.
+- **When:** The user fully terminates FilmNote on the iPhone and relaunches it without reinstalling or clearing app data.
+- **Then:** The same rolls, shot records, frame counts, settings, notes and dates remain available. Thumbnails and full reference images still display correctly.
+- A new shot can be saved with the next correct frame number after restart.
+
+### AT-12 – Handle Camera Permission Denial
+
+- **Given:** Camera permission has not yet been granted or was denied.
+- **When:** The user attempts to capture a reference image and denies access.
+- **Then:** FilmNote explains why camera access is required, does not crash or save an incomplete shot, and allows the user to return to the form or film. An option to retry or open device settings is provided as applicable to the permission state.
+- After granting permission, the user can resume the normal capture workflow. Existing records remain viewable without camera access.
+
+### AT-13 – Film Roll List and Empty States
+
+- **Given:** The app starts with no stored rolls.
+- **When:** The Film Roll List loads.
+- **Then:** It shows a clear empty state and an accessible Add Film action, not an unexplained blank screen.
+- After multiple rolls are created, the list displays all rolls, newest first, with their name, ISO and used/total frame counts. Counts update when returning from a successful shot save.
+
+### AT-14 – Validate and Cancel Film Creation
+
+- **Given:** The Add Film form is open.
+- **When:** The name is empty or contains only whitespace, or required selections are invalid.
+- **Then:** Save/Create Film cannot create a record.
+- A valid non-empty name and supported ISO/exposure selections allow saving; leading and trailing whitespace is removed from the name.
+- At minimum, the predefined ISO choices are 50, 100, 200, 400, 800, 1600 and 3200, and the exposure choices are 24 and 36 (12 is optional).
+- Canceling without saving returns to the previous screen without inserting a film roll.
+
+### AT-15 – Cancel or Retake a Photo and Handle Camera Failure
+
+- **Given:** Add Shot is open.
+- **When:** The user cancels the camera, retakes a photo, or encounters an unavailable camera/capture error.
+- **Then:** Canceling returns to the form without saving a shot. A successful retake replaces the preview with the new photo; canceling or failing a retake preserves the previous valid preview, if one exists.
+- Camera unavailability or capture failure produces understandable feedback and a safe way to retry or leave the form. No broken or unintended shot is created.
+
+### AT-16 – Prevent Duplicate Saves and Handle Storage Failures
+
+- **Given:** A valid Add Film or Add Shot form is open.
+- **When:** The user rapidly taps Save more than once, attempts to leave during a save, or the database/file write fails.
+- **Then:** Only one save operation is accepted per submission. While saving, repeated submissions and competing navigation actions must not create duplicates or leave the user on the wrong screen.
+- On successful save, the intended destination is shown once with the updated data. On failure before commit, the user receives feedback and can retry or cancel; no partial record or consumed frame remains. A shot is not committed if its reference image cannot be stored.
+- A committed record and its reference image must not be removed or duplicated because of a later navigation failure.
+
+### AT-17 – Handle Invalid or Stale Record Links
+
+- **Given:** A film detail, Add Shot or Shot Detail route references a record that does not exist.
+- **When:** The route is opened.
+- **Then:** The app displays an understandable not-found or error state with a valid way back to the list or relevant film detail. It must not crash, display another record, open the camera for an invalid film or perform a write.
+
+### AT-18 – Handle Missing Saved Reference Images
+
+- **Given:** A previously saved shot's reference file is unexpectedly unavailable.
+- **When:** The user opens its film or shot detail.
+- **Then:** A clear placeholder or message replaces the missing thumbnail/image. The remaining shot metadata is still readable and no unrelated records are modified or deleted.
+- A missing image is a recoverable error condition, not permission to save new shots without valid reference images.
+
+### AT-19 – Offline Operation and Privacy
+
+- **Given:** FilmNote is installed or loaded in a device build that can launch without contacting a development server, and an iPhone has no internet connection.
+- **When:** The user opens the app, creates a film, captures and saves a shot, browses records and restarts the app.
+- **Then:** The core workflow works offline without login, backend requests or cloud storage. Film and shot metadata and images remain local.
+- The core app does not request GPS or microphone access and does not upload the reference images or shot data.
+
+### AT-20 – Mobile Usability and Basic Accessibility
+
+- **Given:** FilmNote is running on an iPhone.
+- **When:** The user navigates all five main screens, opens the camera, enters text with the keyboard and changes available selections.
+- **Then:** Navigation headers, status bar/safe areas, forms, keyboard and actions do not unintentionally overlap or hide required controls. Content can scroll when needed, including on smaller screens or when the keyboard is displayed.
+- In particular, Add Film's title does not cover the name field, and a valid form has a visible, usable Create Film/Save action.
+- Form fields have clear labels, selected values and disabled states are distinguishable, main actions have readable text or accessibility labels, and images and icon-only buttons have meaningful accessibility descriptions where appropriate.
+
+### AT-21 – Revalidate Asynchronous Camera and Screen State
+
+- **Given:** A film has available capacity when Add Shot opens.
+- **When:** Its capacity or screen focus changes while an asynchronous capacity check, permission request or capture is pending.
+- **Then:** The app rechecks the current film and whether Add Shot is still active before opening the camera or saving. Leaving the screen must not cause a delayed permission request or camera view to open over another screen.
+- Returning from a permission request or capture refreshes the film state even if permission was denied or capture was canceled. A newly full film displays the full-film state, without offering another capture or save.
+- No stale or concurrent operation may bypass the final database capacity check.
+
+### Acceptance and verification
+
+All AT-01 through AT-21 are mandatory for MVP acceptance. Use automated checks for validation, persistence logic and concurrency where practical, and perform the camera, complete restart, offline and interface checks on a physical iPhone (using an independently launchable build for AT-19). Simulated tests and successful exports do not replace device evidence. A criterion that has not been tested or has an unresolved failure is not accepted. The light meter and other non-goals are not required for acceptance.
