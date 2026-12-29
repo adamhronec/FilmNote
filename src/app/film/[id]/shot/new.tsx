@@ -3,7 +3,9 @@ import * as FileSystem from "expo-file-system/legacy";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, Button, Image, Linking, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, BackHandler, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { ActionButton, colors, SettingPicker, ui } from "../../../../components/ui";
 import { createShot, getFilmRoll, getShotsForFilmRoll } from "../../../../database/database";
 import { APERTURE_VALUES as apertures, SHUTTER_SPEED_VALUES as speeds } from "../../../../constants/cameraSettings";
 import { validateImage } from "../../../../services/validateImage";
@@ -144,9 +146,160 @@ export default function AddShot() {
       }
     } catch { if (mounted.current) { try { const shots = await getShotsForFilmRoll(id); const next = Math.max(0, ...shots.map(s => s.frame_number)) + 1; if (film && next > film.total_frames) setFrame(next); else Alert.alert("Unable to save shot."); } catch { Alert.alert("Unable to save shot."); } } } finally { if (!committed) saving.current = false; if (!mounted.current && imageRef.current) { void FileSystem.deleteAsync(imageRef.current, { idempotent: true }); imageRef.current = null; } if (mounted.current && !committed) setBusy(false); }
   }
-  if (loadError) return <View style={{ padding: 20, gap: 12 }}><Text>Film not found or unable to load.</Text><Button title="Back to Film List" onPress={() => router.replace("/")} /></View>;
-  if (!loaded || !film) return <Text>Loading film...</Text>;
-  if (film && frame > film.total_frames) return <View style={{ padding: 20, gap: 12 }}><Stack.Screen options={{ title: "Add Shot", gestureEnabled: false, headerBackVisible: !busy }} /><Text>Film completed – all frames have been used.</Text><Button title="Back to Film" onPress={() => { disablePrevention(); setPreventRemove(false); router.dismissTo({ pathname: "/film/[id]", params: { id } }); }} /></View>;
-  if (capturing) return <View style={{ flex: 1 }}><Stack.Screen options={{ title: "Camera", gestureEnabled: false }} /><CameraView ref={camera} style={{ flex: 1 }} onCameraReady={() => setCameraReady(true)} onMountError={() => { setCapturing(false); Alert.alert("Camera is not available on this device."); }} /><Button title="Capture" disabled={!cameraReady || taking} onPress={capture} /><Button title="Cancel" onPress={() => { generation.current++; setCameraReady(false); setCapturing(false); void refreshFilm().catch(() => {}); }} /></View>;
-  return <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}><Stack.Screen options={{ title: "Add Shot", gestureEnabled: false, headerBackVisible: !busy }} /><Text style={{ fontSize: 22, fontWeight: "600" }}>Frame {frame || "…"}</Text>{(pendingImage || image) && <Image key={pendingImage || image} source={{ uri: (pendingImage || image)! }} onLoad={() => { if (pendingImage && pendingRef.current === pendingImage) { const previous = imageRef.current; imageRef.current = pendingImage; pendingRef.current = null; setImage(pendingImage); setPendingImage(null); setPreviewReady(true); if (previous) void FileSystem.deleteAsync(previous, { idempotent: true }); } else if (imageRef.current === image) setPreviewReady(true); }} onError={() => { if (pendingImage && pendingRef.current === pendingImage) { pendingRef.current = null; setPendingImage(null); void FileSystem.deleteAsync(pendingImage, { idempotent: true }); Alert.alert("Unable to load the new photo. Please try again."); } else if (image && imageRef.current === image) { imageRef.current = null; setPreviewReady(false); setImage(null); void FileSystem.deleteAsync(image, { idempotent: true }); Alert.alert("Reference photo unavailable. Please take another photo."); } }} accessibilityLabel="Reference photo preview" style={{ width: "100%", height: 240 }} />}<Button title={image ? "Retake Photo" : "Take Reference Photo"} disabled={busy || !!pendingImage || !film || !frame} onPress={openCamera} /><Text>Aperture: {aperture || "Select"}</Text><View style={{ flexDirection: "row", flexWrap: "wrap" }}>{apertures.map(v => <Button key={v} title={v === aperture ? `✓ ${v}` : v} onPress={() => setAperture(v)} />)}</View><Text>Shutter Speed: {speed || "Select"}</Text><View style={{ flexDirection: "row", flexWrap: "wrap" }}>{speeds.map(v => <Button key={v} title={v === speed ? `✓ ${v}` : v} onPress={() => setSpeed(v)} />)}</View><Text>Note (optional)</Text><TextInput accessibilityLabel="Note (optional)" placeholder="Optional note" value={note} onChangeText={setNote} multiline style={{ borderWidth: 1, borderColor: "#888", borderRadius: 4, padding: 12, minHeight: 80, textAlignVertical: "top" }} />{committedRef.current ? <Button title="Return to Film" onPress={() => { disablePrevention(); setPreventRemove(false); router.replace({ pathname: "/film/[id]", params: { id } }); }} /> : <Button title="Save Shot" disabled={!image || !previewReady || !!pendingImage || !aperture || !speed || !film || frame > film.total_frames || busy || committedRef.current} onPress={save} />}</ScrollView>;
+  function confirmPreview() {
+    if (pendingImage && pendingRef.current === pendingImage) {
+      const previous = imageRef.current;
+      imageRef.current = pendingImage;
+      pendingRef.current = null;
+      setImage(pendingImage);
+      setPendingImage(null);
+      setPreviewReady(true);
+      if (previous) void FileSystem.deleteAsync(previous, { idempotent: true });
+    } else if (imageRef.current === image) {
+      setPreviewReady(true);
+    }
+  }
+
+  function rejectPreview() {
+    if (pendingImage && pendingRef.current === pendingImage) {
+      pendingRef.current = null;
+      setPendingImage(null);
+      void FileSystem.deleteAsync(pendingImage, { idempotent: true });
+      Alert.alert("Unable to load the new photo. Please try again.");
+    } else if (image && imageRef.current === image) {
+      imageRef.current = null;
+      setPreviewReady(false);
+      setImage(null);
+      void FileSystem.deleteAsync(image, { idempotent: true });
+      Alert.alert("Reference photo unavailable. Please take another photo.");
+    }
+  }
+
+  function returnToFilm() {
+    if (saving.current) return;
+    disablePrevention();
+    setPreventRemove(false);
+    if (committedRef.current) router.replace({ pathname: "/film/[id]", params: { id } });
+    else router.dismissTo({ pathname: "/film/[id]", params: { id } });
+  }
+
+  const heading = <Stack.Screen options={{ title: "Add Shot", gestureEnabled: false, headerBackVisible: !busy }} />;
+  if (loadError || !loaded || !film || frame > film.total_frames) {
+    return (
+      <SafeAreaView edges={["left", "right", "bottom"]} style={[ui.screen, ui.content]}>
+        {heading}
+        {loadError ? (
+          <>
+            <Text style={ui.error}>Film not found or unable to load.</Text>
+            <ActionButton title="Back to Film List" disabled={busy} onPress={() => {
+              if (!saving.current) router.replace("/");
+            }} />
+          </>
+        ) : !loaded || !film ? (
+          <Text style={ui.muted}>Loading film...</Text>
+        ) : (
+          <>
+            <Text style={ui.sectionTitle}>Film completed</Text>
+            <Text style={ui.muted}>All frames have been used.</Text>
+            <ActionButton title="Back to Film" disabled={busy} onPress={returnToFilm} />
+          </>
+        )}
+      </SafeAreaView>
+    );
+  }
+  if (capturing) {
+    return (
+      <SafeAreaView edges={["left", "right", "bottom"]} style={ui.screen}>
+        <Stack.Screen options={{ title: "Camera", gestureEnabled: false }} />
+        <CameraView
+          ref={camera}
+          style={styles.camera}
+          onCameraReady={() => setCameraReady(true)}
+          onMountError={() => { setCapturing(false); Alert.alert("Camera is not available on this device."); }}
+        />
+        <View style={[ui.content, ui.row]}>
+          <View style={ui.grow}>
+            <ActionButton variant="outline" title="Cancel" onPress={() => {
+              generation.current++;
+              setCameraReady(false);
+              setCapturing(false);
+              void refreshFilm().catch(() => {});
+            }} />
+          </View>
+          <View style={ui.grow}><ActionButton title="Capture" disabled={!cameraReady || taking} onPress={capture} /></View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const preview = pendingImage ?? image;
+  const formLocked = busy || taking || committedRef.current;
+  const photoAction = (
+    <ActionButton
+      variant={preview ? "text" : "outline"}
+      title={preview ? "Retake Photo" : "Take Reference Photo"}
+      disabled={formLocked || !!pendingImage || !frame}
+      onPress={openCamera}
+    />
+  );
+  return (
+    <SafeAreaView edges={["left", "right", "bottom"]} style={ui.screen}>
+      {heading}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[ui.content, ui.form]}
+      >
+        <Text accessibilityRole="header" style={ui.title}>Frame {frame || "…"}</Text>
+        {preview ? (
+          <View>
+            <Image
+              key={preview}
+              source={{ uri: preview }}
+              onLoad={confirmPreview}
+              onError={rejectPreview}
+              accessible
+              accessibilityLabel="Reference photo preview"
+              style={[ui.photo, styles.preview]}
+            />
+            {photoAction}
+          </View>
+        ) : (
+          <View style={[ui.card, ui.placeholder, styles.photoPrompt]}>{photoAction}</View>
+        )}
+        <SettingPicker label="Aperture" options={apertures} value={aperture} onChange={setAperture} disabled={formLocked} />
+        <SettingPicker label="Shutter Speed" options={speeds} value={speed} onChange={setSpeed} disabled={formLocked} />
+        <View style={ui.field}>
+          <Text style={ui.label}>Note (optional)</Text>
+          <TextInput
+            accessibilityLabel="Note (optional)"
+            placeholder="Optional note"
+            placeholderTextColor={colors.muted}
+            value={note}
+            onChangeText={setNote}
+            editable={!formLocked}
+            multiline
+            style={[ui.input, styles.note]}
+          />
+        </View>
+        <View style={ui.footer}>
+          {committedRef.current ? (
+            <ActionButton title="Return to Film" onPress={returnToFilm} />
+          ) : (
+            <ActionButton title="Save Shot"
+              disabled={formLocked || !image || !previewReady || !!pendingImage || !aperture || !speed}
+              onPress={save}
+            />
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
 }
+
+const styles = StyleSheet.create({
+  camera: { flex: 1, backgroundColor: colors.ink },
+  preview: { aspectRatio: 3 / 2 },
+  photoPrompt: { minHeight: 150 },
+  note: { minHeight: 76, textAlignVertical: "top" },
+});
