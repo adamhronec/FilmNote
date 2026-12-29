@@ -1,4 +1,4 @@
-import { Link, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Link, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Button, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,6 +7,7 @@ import type { FilmRoll } from "../../../types/FilmRoll";
 import type { Shot } from "../../../types/Shot";
 
 export default function FilmDetail() {
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [film, setFilm] = useState<FilmRoll | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
@@ -16,8 +17,8 @@ export default function FilmDetail() {
     Promise.all([getFilmRoll(id), getShotsForFilmRoll(id)]).then(([roll, entries]) => { if (active) { setFilm(roll); setShots(entries); setError(!roll); } }, () => { if (active) setError(true); });
     return () => { active = false; };
   }, [id]));
-  if (error) return <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 }}><Text>Unable to load film.</Text></SafeAreaView>;
-  if (!film) return null;
+  if (error) return <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 }}><Text>Film not found or unable to load.</Text><Button title="Back to Film List" onPress={() => router.replace("/")} /></SafeAreaView>;
+  if (!film) return <Text>Loading film...</Text>;
   const full = shots.length >= film.total_frames;
   return <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20, gap: 12 }}>
     <Stack.Screen options={{ title: film.name }} />

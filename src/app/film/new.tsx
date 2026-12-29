@@ -1,11 +1,10 @@
 import { Stack, useFocusEffect, usePreventRemove, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Button, Text, TextInput, View } from "react-native";
+import { BackHandler, Button, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createFilmRoll } from "../../database/database";
 
-const ISO_VALUES = [50, 100, 200, 400, 800, 1600, 3200];
-const EXPOSURE_COUNTS = [24, 36];
+import { ISO_VALUES, EXPOSURE_COUNTS } from "../../constants/cameraSettings";
 
 export default function NewFilm() {
   const router = useRouter();
@@ -32,6 +31,8 @@ export default function NewFilm() {
     try {
       if (!committedRef.current) await createFilmRoll({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: name.trim(), iso, total_frames: frames, created_at: new Date().toISOString() });
       committedRef.current = true;
+      savingRef.current = false;
+      setSaving(false);
       if (!focused.current || generation !== focusGeneration.current) { savingRef.current = false; setSaving(false); return; }
       disablePrevention();
       setPreventRemove(false);
@@ -41,10 +42,10 @@ export default function NewFilm() {
   }
   return <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20, gap: 12 }}>
     <Stack.Screen options={{ title: "Add Film", gestureEnabled: false, headerBackVisible: !saving }} />
-    <Text>Film name</Text><TextInput accessibilityLabel="Film name" value={name} onChangeText={setName} placeholder="Kodak Gold 200" style={{ borderWidth: 1, borderColor: "#888", borderRadius: 4, padding: 12, minHeight: 48 }} />
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 20 }}><Text>Film name</Text><TextInput accessibilityLabel="Film name" value={name} onChangeText={setName} placeholder="Kodak Gold 200" style={{ borderWidth: 1, borderColor: "#888", borderRadius: 4, padding: 12, minHeight: 48 }} />
     <Text>ISO: {iso}</Text><View style={{ flexDirection: "row", flexWrap: "wrap" }}>{ISO_VALUES.map(value => <Button key={value} title={`${value}${value === iso ? " ✓" : ""}`} onPress={() => setIso(value)} />)}</View>
     <Text>Number of exposures: {frames}</Text><View style={{ flexDirection: "row" }}>{EXPOSURE_COUNTS.map(value => <Button key={value} title={`${value}${value === frames ? " ✓" : ""}`} onPress={() => setFrames(value)} />)}</View>
     {error && <Text>{committedRef.current ? "Film saved. Please try returning to the film list." : "Unable to save film. Please try again."}</Text>}
     <Button title={committedRef.current ? "Return to Film List" : "Create Film"} disabled={!name.trim() || saving} onPress={save} />
-  </SafeAreaView>;
+  </ScrollView></SafeAreaView>;
 }
