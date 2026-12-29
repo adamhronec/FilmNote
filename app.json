@@ -25,7 +25,14 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-camera"
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow FilmNote to capture reference photos for your film shots.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ]
   }
 }

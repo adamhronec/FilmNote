@@ -1,7 +1,10 @@
 import * as SQLite from "expo-sqlite";
+import * as FileSystem from "expo-file-system/legacy";
+import { APERTURE_VALUES, EXPOSURE_COUNTS, ISO_VALUES, SHUTTER_SPEED_VALUES } from "../constants/cameraSettings";
 import type { FilmRoll } from "../types/FilmRoll";
 import type { Shot } from "../types/Shot";
 import { migrateDatabase } from "./migrations";
+import { validateImage } from "../services/validateImage";
 
 let database: Promise<SQLite.SQLiteDatabase> | undefined;
 
@@ -26,6 +29,8 @@ export function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
 }
 
 export async function createFilmRoll(roll: FilmRoll): Promise<void> {
+  if (!roll.id?.trim() || !roll.name?.trim() || !ISO_VALUES.includes(roll.iso) || !EXPOSURE_COUNTS.includes(roll.total_frames) || !roll.created_at) throw new Error("Invalid film details.");
+  roll = { ...roll, name: roll.name.trim() };
   const db = await initializeDatabase();
   await db.runAsync("INSERT INTO film_rolls (id, name, iso, total_frames, created_at) VALUES (?, ?, ?, ?, ?)", roll.id, roll.name, roll.iso, roll.total_frames, roll.created_at);
 }
@@ -41,6 +46,11 @@ export async function getFilmRoll(id: string): Promise<FilmRoll | null> {
 }
 
 export async function createShot(shot: Shot): Promise<void> {
+  if (!shot.id?.trim() || !shot.film_roll_id?.trim() || !APERTURE_VALUES.includes(shot.aperture) || !SHUTTER_SPEED_VALUES.includes(shot.shutter_speed) || !shot.reference_image_uri?.trim() || !shot.created_at) throw new Error("Invalid shot details.");
+  if (!FileSystem.documentDirectory || !shot.reference_image_uri.startsWith(FileSystem.documentDirectory)) throw new Error("Reference image must be in persistent storage.");
+  const info = await FileSystem.getInfoAsync(shot.reference_image_uri);
+  if (!info.exists || info.isDirectory) throw new Error("Reference image is unavailable.");
+  await validateImage(shot.reference_image_uri);
   const db = await initializeDatabase();
   const result = await db.runAsync(`INSERT INTO shots (id, film_roll_id, frame_number, aperture, shutter_speed, note, created_at, reference_image_uri)
     SELECT ?, film_rolls.id, next_frame.frame_number, ?, ?, ?, ?, ?
